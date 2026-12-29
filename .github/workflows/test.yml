@@ -1,0 +1,29 @@
+name: Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - name: Install package
+      run: |
+        # the tests are skipped without bash, so fail here instead
+        which bash
+        python -m pip install --upgrade pip
+        pip install . pytest
+    - name: Run tests
+      # the other tests need a browser with a notebook server
+      run: pytest -v --noconftest test/test_string_transfer.py

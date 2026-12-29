@@ -3,6 +3,8 @@
 # Copyright (c) Bo Peng and the University of Texas MD Anderson Cancer Center
 # Distributed under the terms of the 3-clause BSD License.
 
+import re
+import shlex
 from collections.abc import Sequence
 
 from sos.utils import env, short_repr
@@ -33,7 +35,19 @@ def _Bash_repr(obj):
     elif isinstance(obj, set):
         return ' '.join(_Bash_repr(x) for x in obj)
     else:
-        return repr(f'Unsupported datatype {short_repr(obj)}')
+        return f'Unsupported datatype {short_repr(obj)}'
+
+
+def _Bash_quote(value):
+    """Quote ``value`` as a single shell word that is never expanded.
+
+    Control characters are written as escapes in a $'...' string, because the
+    terminal of the Bash kernel acts on them even inside quotes.
+    """
+    if not re.search(r'[\x00-\x1f\x7f]', value):
+        return shlex.quote(value)
+    value = value.replace('\\', '\\\\').replace("'", "\\'")
+    return "$'" + re.sub(r'[\x00-\x1f\x7f]', lambda x: f'\\x{ord(x.group()):02x}', value) + "'"
 
 
 class sos_Bash:
@@ -49,7 +63,7 @@ class sos_Bash:
 
     async def get_vars(self, names, as_var=None):
         for name in names:
-            stmt = f'export {as_var if as_var else name}={_Bash_repr(env.sos_dict[name])!r}'
+            stmt = f'export {as_var if as_var else name}={_Bash_quote(_Bash_repr(env.sos_dict[name]))}'
             env.log_to_file('KERNEL', f'Execute "{stmt}"')
             await self.sos_kernel.run_cell(stmt, True, False, on_error=f'Failed to get variable {name}')
 
